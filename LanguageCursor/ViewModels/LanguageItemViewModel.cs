@@ -132,7 +132,9 @@ public sealed class LanguageItemViewModel : ObservableObject
         _changed(this);
     }
 
-    public BadgeStyle CreateBadge(double fontSize, double roundness, bool shadow) => new(EffectiveLabel, Color, ImagePath, fontSize, roundness, shadow);
+    /// <param name="suffix">Extra text after the label, such as the Caps Lock mark.</param>
+    public BadgeStyle CreateBadge(double fontSize, double roundness, bool shadow, string suffix = "") =>
+        new(EffectiveLabel + suffix, Color, ImagePath, fontSize, roundness, shadow);
 
     public LanguageCursorMapping ToMapping() => new()
     {

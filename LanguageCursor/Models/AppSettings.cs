@@ -27,6 +27,10 @@ public sealed class AppSettings
     public OverlaySettings Overlay { get; set; } = new();
     /// <summary>Label size multiplier for <see cref="IndicatorMode.TextCursor"/>.</summary>
     public double TypingIndicatorScale { get; set; } = 1;
+    /// <summary>Adds a mark to the label while Caps Lock is on.</summary>
+    public bool ShowCapsLock { get; set; } = true;
+    /// <summary>Adds a mark to the label while Num Lock is on.</summary>
+    public bool ShowNumLock { get; set; }
     public List<LanguageCursorMapping> CursorMappings { get; set; } = [];
 
     public void Normalize()
@@ -58,6 +62,8 @@ public sealed class OverlaySettings
     public double AfterSwitchSeconds { get; set; } = 1.5;
     public bool HideWhenPointerHidden { get; set; } = true;
     public bool HideInFullScreen { get; set; } = true;
+    /// <summary>While the pointer is hidden (typing), show the label next to the text caret.</summary>
+    public bool ShowAtCaret { get; set; } = true;
 
     public void Normalize()
     {

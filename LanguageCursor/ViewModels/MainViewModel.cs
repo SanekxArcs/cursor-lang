@@ -57,6 +57,8 @@ public sealed class MainViewModel : ObservableObject
     private Window? _window;
     private LanguageItemViewModel? _active;
     private string? _errorMessage;
+    private string _lockSuffix = "";
+    private const string CapsLockMark = "⇪", NumLockMark = "#";
     private bool _errorFromCursor;
 
     public MainViewModel(SettingsService settingsService, InputLanguageService languageService, CursorService cursorService, OverlayService overlay,
@@ -73,6 +75,7 @@ public sealed class MainViewModel : ObservableObject
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _saveTimer.Tick += (_, _) => FlushSave();
         _monitor.LanguageChanged += OnLanguageChanged;
+        _monitor.LockKeysChanged += OnLockKeysChanged;
 
         RefreshLanguagesCommand = new RelayCommand(RefreshLanguages);
         ChooseCursorCommand = new RelayCommand<LanguageItemViewModel>(ChooseCursor);
@@ -105,7 +108,7 @@ public sealed class MainViewModel : ObservableObject
 
     public string CurrentLanguageDisplay => _active?.DisplayName ?? "Detecting…";
     public string CurrentLanguageDescription => _active?.Description ?? string.Empty;
-    public string CurrentLabel => _active?.EffectiveLabel ?? "…";
+    public string CurrentLabel => (_active?.EffectiveLabel ?? "…") + _lockSuffix;
     public Color CurrentColor => _active?.Color ?? Color.FromRgb(0x4A, 0x54, 0x59);
     public string? CurrentImagePath => _active?.ImagePath;
     public string TrayLanguageText => _active is null ? "—" : $"{_active.DisplayName} ({_active.EffectiveLabel})";
@@ -317,10 +320,58 @@ public sealed class MainViewModel : ObservableObject
         set { if (value != _settings.Overlay.HideWhenPointerHidden) UpdateOverlay(o => o.HideWhenPointerHidden = value); }
     }
 
+    public bool ShowAtCaret
+    {
+        get => _settings.Overlay.ShowAtCaret;
+        set { if (value != _settings.Overlay.ShowAtCaret) UpdateOverlay(o => o.ShowAtCaret = value); }
+    }
+
     public bool HideInFullScreen
     {
         get => _settings.Overlay.HideInFullScreen;
         set { if (value != _settings.Overlay.HideInFullScreen) UpdateOverlay(o => o.HideInFullScreen = value); }
+    }
+
+    public bool ShowCapsLock
+    {
+        get => _settings.ShowCapsLock;
+        set
+        {
+            if (value == _settings.ShowCapsLock) return;
+            _settings.ShowCapsLock = value;
+            OnLockMarkSettingChanged();
+        }
+    }
+
+    public bool ShowNumLock
+    {
+        get => _settings.ShowNumLock;
+        set
+        {
+            if (value == _settings.ShowNumLock) return;
+            _settings.ShowNumLock = value;
+            OnLockMarkSettingChanged();
+        }
+    }
+
+    /// <summary>Text added after the language label while a lock key is on, for example " ⇪".</summary>
+    public string LockSuffix
+    {
+        get
+        {
+            var caps = _settings.ShowCapsLock && _monitor.CapsLock;
+            var num = _settings.ShowNumLock && _monitor.NumLock;
+            return caps || num ? " " + (caps ? CapsLockMark : "") + (num ? NumLockMark : "") : "";
+        }
+    }
+
+    private void OnLockMarkSettingChanged([CallerMemberName] string? name = null)
+    {
+        OnPropertyChanged(name);
+        ScheduleSave();
+        _lockSuffix = LockSuffix;
+        RaiseCurrent();
+        ApplyIndicator();
     }
 
     public double TextCursorScale
@@ -464,6 +515,16 @@ public sealed class MainViewModel : ObservableObject
         _logger.Info($"Language changed to {info.CultureName}");
     }
 
+    private void OnLockKeysChanged(object? sender, EventArgs e)
+    {
+        // Lock keys the user doesn't show must not redraw the label or make it flash.
+        var suffix = LockSuffix;
+        if (suffix == _lockSuffix) return;
+        _lockSuffix = suffix;
+        RaiseCurrent();
+        ApplyIndicator(switched: true);
+    }
+
     private void SetActive(LanguageItemViewModel item)
     {
         _active = item;
@@ -503,9 +564,11 @@ public sealed class MainViewModel : ObservableObject
         }
 
         var arrowPath = item.CursorPath is { } path && File.Exists(path) ? path : null;
-        var textCursor = Mode == IndicatorMode.TextCursor ? new TextCursorRequest(item.CreateBadge(8, Roundness, false), TextCursorScale) : null;
+        var textCursor = Mode == IndicatorMode.TextCursor
+            ? new TextCursorRequest(item.CreateBadge(8, Roundness, false, _lockSuffix), TextCursorScale)
+            : null;
         TryApplyCursors(arrowPath, textCursor);
-        _overlay.Update(Mode == IndicatorMode.FollowPointer, item.CreateBadge(BadgeSize, Roundness, Shadow), options);
+        _overlay.Update(Mode == IndicatorMode.FollowPointer, item.CreateBadge(BadgeSize, Roundness, Shadow, _lockSuffix), options);
         if (switched) _overlay.NotifyLanguageSwitched();
     }
 

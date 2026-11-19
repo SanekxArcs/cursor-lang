@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using LanguageCursor.Models;
+using LanguageCursor.Native;
 
 namespace LanguageCursor.Services;
 
@@ -17,7 +18,11 @@ public sealed class InputLanguageMonitor : IDisposable
     }
 
     public event EventHandler<InputLanguageInfo>? LanguageChanged;
+    /// <summary>Raised when Caps Lock or Num Lock is switched on or off.</summary>
+    public event EventHandler? LockKeysChanged;
     public InputLanguageInfo? Current { get; private set; }
+    public bool CapsLock { get; private set; }
+    public bool NumLock { get; private set; }
 
     public void Start()
     {
@@ -31,6 +36,15 @@ public sealed class InputLanguageMonitor : IDisposable
     private void OnTick(object? sender, EventArgs e)
     {
         if (_disposed) return;
+        // The low bit of GetKeyState is the toggle state of a lock key.
+        var capsLock = (NativeMethods.GetKeyState(NativeMethods.VK_CAPITAL) & 1) != 0;
+        var numLock = (NativeMethods.GetKeyState(NativeMethods.VK_NUMLOCK) & 1) != 0;
+        if (capsLock != CapsLock || numLock != NumLock)
+        {
+            CapsLock = capsLock;
+            NumLock = numLock;
+            LockKeysChanged?.Invoke(this, EventArgs.Empty);
+        }
         try
         {
             var layout = _service.GetForegroundLayout();

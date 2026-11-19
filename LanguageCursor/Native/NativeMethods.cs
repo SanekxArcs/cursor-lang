@@ -40,6 +40,8 @@ internal static class NativeMethods
     internal const uint MONITOR_DEFAULTTONEAREST = 2;
     internal const int MDT_EFFECTIVE_DPI = 0;
     internal const int CURSOR_SHOWING = 0x1;
+    internal const int VK_CAPITAL = 0x14;
+    internal const int VK_NUMLOCK = 0x90;
 
     internal const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     internal const int DWMWCP_ROUND = 2;
@@ -52,6 +54,14 @@ internal static class NativeMethods
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct CURSORINFO { public int cbSize; public int flags; public IntPtr hCursor; public POINT ptScreenPos; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct GUITHREADINFO
+    {
+        public int cbSize, flags;
+        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+        public RECT rcCaret;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
@@ -71,10 +81,25 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)] internal static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", SetLastError = true)] internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     [DllImport("user32.dll")] internal static extern IntPtr GetKeyboardLayout(uint idThread);
+    [DllImport("user32.dll")] internal static extern short GetKeyState(int virtualKey);
     [DllImport("user32.dll", SetLastError = true)] internal static extern int GetKeyboardLayoutList(int nBuff, [Out] IntPtr[]? list);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern int GetClassName(IntPtr hWnd, StringBuilder className, int maxCount);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string? className, string? windowTitle);
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] internal static extern int SHLoadIndirectString(string source, StringBuilder output, int outputSize, IntPtr reserved);
+
+    // Text caret
+    internal const uint OBJID_CARET = 0xFFFFFFF8;
+    internal static Guid IID_IAccessible = new("618736E0-3C3D-11CF-810C-00AA00389B71");
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool IsHungAppWindow(IntPtr hWnd);
+    [DllImport("oleacc.dll")]
+    internal static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object? result);
+
+    [StructLayout(LayoutKind.Sequential)] internal struct LASTINPUTINFO { public int cbSize; public uint dwTime; }
+    internal const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04;
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+    [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int virtualKey);
 
     // System cursors
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern IntPtr LoadCursorFromFile(string fileName);

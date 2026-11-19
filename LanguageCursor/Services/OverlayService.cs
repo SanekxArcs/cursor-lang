@@ -16,10 +16,11 @@ public sealed record OverlayOptions(
     BadgeVisibility Visibility,
     double AfterSwitchSeconds,
     bool HideWhenPointerHidden,
-    bool HideInFullScreen)
+    bool HideInFullScreen,
+    bool ShowAtCaret)
 {
     public static OverlayOptions From(OverlaySettings s) =>
-        new(s.Position, s.OffsetX, s.OffsetY, s.Opacity, s.Visibility, s.AfterSwitchSeconds, s.HideWhenPointerHidden, s.HideInFullScreen);
+        new(s.Position, s.OffsetX, s.OffsetY, s.Opacity, s.Visibility, s.AfterSwitchSeconds, s.HideWhenPointerHidden, s.HideInFullScreen, s.ShowAtCaret);
 }
 
 /// <summary>
@@ -30,6 +31,8 @@ public sealed class OverlayService : IDisposable
 {
     private const byte FadeInStep = 48;
     private const byte FadeOutStep = 32;
+    /// <summary>Gap between the text caret and the label, in device-independent pixels.</summary>
+    private const double CaretGap = 4;
 
     private readonly AppLogger _logger;
     private readonly Thread _thread;
@@ -53,6 +56,11 @@ public sealed class OverlayService : IDisposable
     private bool _hasPointer;
     private bool _pointerShowing = true;
     private bool _pointerOverText;
+    private bool _atCaret;
+    private NativeMethods.RECT _caret;
+    private NativeMethods.POINT _caretFrom, _polledPointer;
+    private uint _lastInput;
+    private DateTime _caretSeen = DateTime.MinValue;
     private IntPtr _monitor;
     private double _monitorScale = 1;
     private NativeMethods.RECT _monitorBounds;
@@ -193,6 +201,7 @@ public sealed class OverlayService : IDisposable
         if (!_active) return;
         _pointer = new NativeMethods.POINT(_pendingX, _pendingY);
         _hasPointer = true;
+        LeaveCaretIfMouseMoved();
         SyncPointer(includePosition: false);
         Refresh();
     }
@@ -207,7 +216,99 @@ public sealed class OverlayService : IDisposable
             if (_shown) _window!.BringToTop();
         }
         SyncPointer(includePosition: true);
+        SyncCaret();
         Refresh();
+    }
+
+    /// <summary>
+    /// Moves the label to the text caret when typing starts and back to the pointer when the mouse moves.
+    /// Typing is seen as input that is not a mouse move or a click, so no keyboard hook is needed, and the
+    /// caret is only asked for when the label could actually be shown there.
+    /// </summary>
+    private void SyncCaret()
+    {
+        var mouseMoved = _pointer.X != _polledPointer.X || _pointer.Y != _polledPointer.Y;
+        _polledPointer = _pointer;
+        var input = new NativeMethods.LASTINPUTINFO { cbSize = Marshal.SizeOf<NativeMethods.LASTINPUTINFO>() };
+        var inputTick = NativeMethods.GetLastInputInfo(ref input) ? input.dwTime : _lastInput;
+        var otherInput = inputTick != _lastInput && !mouseMoved;
+        _lastInput = inputTick;
+        // Down now, or pressed since the last check.
+        static bool Pressed(int key) => (NativeMethods.GetAsyncKeyState(key) & 0x8001) != 0;
+        var buttons = Pressed(NativeMethods.VK_LBUTTON) | Pressed(NativeMethods.VK_RBUTTON) | Pressed(NativeMethods.VK_MBUTTON);
+
+        var allowed = _options.ShowAtCaret
+            && !(_options.HideInFullScreen && _fullScreen)
+            && (_options.Visibility != BadgeVisibility.AfterSwitch || DateTime.UtcNow < _transientUntil);
+        if (!allowed)
+        {
+            _atCaret = false;
+            return;
+        }
+
+        LeaveCaretIfMouseMoved();
+        var begin = !_atCaret && !mouseMoved && ((otherInput && !buttons) || !_pointerShowing);
+        if (!_atCaret && !begin) return;
+        if (TryGetCaret(out var found))
+        {
+            _caret = found;
+            _caretSeen = DateTime.UtcNow;
+            if (!_atCaret)
+            {
+                _atCaret = true;
+                _caretFrom = _pointer;
+            }
+        }
+        else if (DateTime.UtcNow - _caretSeen > TimeSpan.FromMilliseconds(700))
+        {
+            _atCaret = false; // a short gap in the app's answers must not make the label flicker
+        }
+    }
+
+    private void LeaveCaretIfMouseMoved()
+    {
+        if (_atCaret && (Math.Abs(_pointer.X - _caretFrom.X) > 4 || Math.Abs(_pointer.Y - _caretFrom.Y) > 4)) _atCaret = false;
+    }
+
+    /// <summary>
+    /// Screen rectangle of the text caret in the foreground app. Classic controls report it through the GUI thread
+    /// info; browsers and many other apps through the accessibility caret object. False when the app reports neither.
+    /// </summary>
+    private static bool TryGetCaret(out NativeMethods.RECT caret)
+    {
+        caret = default;
+        var info = new NativeMethods.GUITHREADINFO { cbSize = Marshal.SizeOf<NativeMethods.GUITHREADINFO>() };
+        if (!NativeMethods.GetGUIThreadInfo(0, ref info)) return false;
+        if (info.hwndCaret != IntPtr.Zero && info.rcCaret.Bottom > info.rcCaret.Top)
+        {
+            var topLeft = new NativeMethods.POINT(info.rcCaret.Left, info.rcCaret.Top);
+            var bottomRight = new NativeMethods.POINT(info.rcCaret.Right, info.rcCaret.Bottom);
+            if (!NativeMethods.ClientToScreen(info.hwndCaret, ref topLeft) || !NativeMethods.ClientToScreen(info.hwndCaret, ref bottomRight)) return false;
+            caret = new NativeMethods.RECT { Left = topLeft.X, Top = topLeft.Y, Right = bottomRight.X, Bottom = bottomRight.Y };
+            return true;
+        }
+
+        var target = info.hwndFocus != IntPtr.Zero ? info.hwndFocus : info.hwndActive;
+        if (target == IntPtr.Zero || NativeMethods.IsHungAppWindow(target)) return false;
+        object? accessible = null;
+        try
+        {
+            var iid = NativeMethods.IID_IAccessible;
+            if (NativeMethods.AccessibleObjectFromWindow(target, NativeMethods.OBJID_CARET, ref iid, out accessible) != 0) return false;
+            if (accessible is not Accessibility.IAccessible caretObject) return false;
+            caretObject.accLocation(out var left, out var top, out var width, out var height, 0);
+            if (height <= 0) return false;
+            caret = new NativeMethods.RECT { Left = left, Top = top, Right = left + Math.Max(width, 1), Bottom = top + height };
+            return true;
+        }
+        catch
+        {
+            return false; // The app doesn't expose a caret, or went away mid-call.
+        }
+        finally
+        {
+            if (accessible is not null && Marshal.IsComObject(accessible)) Marshal.ReleaseComObject(accessible);
+        }
     }
 
     private void SyncPointer(bool includePosition)
@@ -233,10 +334,10 @@ public sealed class OverlayService : IDisposable
     {
         if (!_active || !_hasPointer || _badge is null) return false;
         if (_options.HideInFullScreen && _fullScreen) return false;
-        if (_options.HideWhenPointerHidden && !_pointerShowing) return false;
+        if (_options.HideWhenPointerHidden && !_pointerShowing && !_atCaret) return false;
         return _options.Visibility switch
         {
-            BadgeVisibility.OverText => _pointerOverText,
+            BadgeVisibility.OverText => _pointerOverText || _atCaret,
             BadgeVisibility.AfterSwitch => DateTime.UtcNow < _transientUntil,
             _ => true
         };
@@ -252,7 +353,9 @@ public sealed class OverlayService : IDisposable
 
     private void Reposition()
     {
-        UpdateMonitor();
+        // At the caret the label sits just below and to the right of it, whatever the pointer placement is.
+        int anchorX = _atCaret ? _caret.Right : _pointer.X, anchorY = _atCaret ? _caret.Bottom : _pointer.Y;
+        UpdateMonitor(new NativeMethods.POINT(anchorX, anchorY));
         var scale = _monitorScale;
         if (_rendered is null || Math.Abs(_renderedScale - scale) > 0.001)
         {
@@ -262,18 +365,18 @@ public sealed class OverlayService : IDisposable
         }
 
         var badge = _rendered;
-        var position = _options.Position;
+        var position = _atCaret ? BadgePosition.BottomRight : _options.Position;
         double width = badge.ContentWidth, height = badge.ContentHeight;
-        double offsetX = _options.OffsetX * scale, offsetY = _options.OffsetY * scale;
-        var placed = BadgeLayout.Place(position, _pointer.X, _pointer.Y, width, height, offsetX, offsetY);
+        double offsetX = (_atCaret ? CaretGap : _options.OffsetX) * scale, offsetY = (_atCaret ? CaretGap : _options.OffsetY) * scale;
+        var placed = BadgeLayout.Place(position, anchorX, anchorY, width, height, offsetX, offsetY);
         double x = placed.X, y = placed.Y;
         var bounds = _monitorBounds;
 
         // Flip to the other side of the pointer near screen edges, then keep the label fully on screen.
-        if (x + width > bounds.Right && BadgeLayout.IsRight(position)) x = _pointer.X - offsetX - width;
-        else if (x < bounds.Left && BadgeLayout.IsLeft(position)) x = _pointer.X + offsetX;
-        if (y + height > bounds.Bottom && BadgeLayout.IsBottom(position)) y = _pointer.Y - offsetY - height;
-        else if (y < bounds.Top && BadgeLayout.IsTop(position)) y = _pointer.Y + offsetY;
+        if (x + width > bounds.Right && BadgeLayout.IsRight(position)) x = anchorX - offsetX - width;
+        else if (x < bounds.Left && BadgeLayout.IsLeft(position)) x = anchorX + offsetX;
+        if (y + height > bounds.Bottom && BadgeLayout.IsBottom(position)) y = anchorY - offsetY - height;
+        else if (y < bounds.Top && BadgeLayout.IsTop(position)) y = anchorY + offsetY;
         x = Math.Clamp(x, bounds.Left, Math.Max(bounds.Left, bounds.Right - width));
         y = Math.Clamp(y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - height));
 
@@ -292,9 +395,9 @@ public sealed class OverlayService : IDisposable
         _windowY = windowY;
     }
 
-    private void UpdateMonitor()
+    private void UpdateMonitor(NativeMethods.POINT anchor)
     {
-        var monitor = NativeMethods.MonitorFromPoint(_pointer, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        var monitor = NativeMethods.MonitorFromPoint(anchor, NativeMethods.MONITOR_DEFAULTTONEAREST);
         if (monitor == _monitor && monitor != IntPtr.Zero) return;
         _monitor = monitor;
         var info = new NativeMethods.MONITORINFO { cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>() };

@@ -198,6 +198,16 @@
             <ui:ToggleSwitch IsChecked="{Binding HideWhenPointerHidden, Mode=TwoWay}" />
           </ui:CardControl>
 
+          <ui:CardControl Icon="{ui:SymbolIcon TextT24}" Margin="0,0,0,4">
+            <ui:CardControl.Header>
+              <StackPanel>
+                <TextBlock Text="Show at the text caret while typing" Style="{StaticResource CardTitle}" />
+                <TextBlock Text="The label moves next to the text caret when you type and back when you move the mouse. Works in apps that report where the caret is." Style="{StaticResource CardDescription}" />
+              </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch IsChecked="{Binding ShowAtCaret, Mode=TwoWay}" />
+          </ui:CardControl>
+
           <ui:CardControl Icon="{ui:SymbolIcon FullScreenMaximize24}" Margin="0,0,0,4">
             <ui:CardControl.Header>
               <StackPanel>
@@ -222,6 +232,27 @@
                     Value="{Binding TextCursorScale, Mode=TwoWay}" />
             <TextBlock Width="56" Text="{Binding TextCursorScale, StringFormat={}{0:0.##}×}" Style="{StaticResource ValueText}" />
           </StackPanel>
+        </ui:CardControl>
+
+        <!-- Lock keys -->
+        <ui:CardControl Icon="{ui:SymbolIcon KeyboardShiftUppercase24}" Margin="0,0,0,4">
+          <ui:CardControl.Header>
+            <StackPanel>
+              <TextBlock Text="Show Caps Lock" Style="{StaticResource CardTitle}" />
+              <TextBlock Text="Adds ⇪ to the label while Caps Lock is on." Style="{StaticResource CardDescription}" />
+            </StackPanel>
+          </ui:CardControl.Header>
+          <ui:ToggleSwitch IsChecked="{Binding ShowCapsLock, Mode=TwoWay}" />
+        </ui:CardControl>
+
+        <ui:CardControl Icon="{ui:SymbolIcon NumberSymbol24}" Margin="0,0,0,4">
+          <ui:CardControl.Header>
+            <StackPanel>
+              <TextBlock Text="Show Num Lock" Style="{StaticResource CardTitle}" />
+              <TextBlock Text="Adds # to the label while Num Lock is on." Style="{StaticResource CardDescription}" />
+            </StackPanel>
+          </ui:CardControl.Header>
+          <ui:ToggleSwitch IsChecked="{Binding ShowNumLock, Mode=TwoWay}" />
         </ui:CardControl>
 
         <!-- Languages -->
