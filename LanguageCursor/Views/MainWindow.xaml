@@ -286,7 +286,17 @@
                     </Grid.ColumnDefinitions>
                     <views:BadgeView Text="{Binding EffectiveLabel}" BadgeColor="{Binding Color}" ImagePath="{Binding ImagePath}" BadgeFontSize="12"
                                      Roundness="{Binding DataContext.Roundness, RelativeSource={RelativeSource AncestorType=Window}}"
-                                     HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                     HorizontalAlignment="Left" VerticalAlignment="Center">
+                      <views:BadgeView.Style>
+                        <Style TargetType="views:BadgeView">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowLabel}" Value="False">
+                              <Setter Property="Opacity" Value="0.35" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </views:BadgeView.Style>
+                    </views:BadgeView>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CardTitle}" />
                       <TextBlock Text="{Binding Description}" Style="{StaticResource CardDescription}" />
@@ -300,6 +310,22 @@
                 </ui:CardExpander.Header>
 
                 <StackPanel>
+                  <!-- Show label -->
+                  <Grid Margin="56,14,16,14">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                      <TextBlock Text="Show the label for this language" Style="{StaticResource CardTitle}" />
+                      <TextBlock Text="Turn off to show nothing while this layout is active, including the Caps Lock and Num Lock marks."
+                                 Style="{StaticResource CardDescription}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding ShowLabel, Mode=TwoWay}"
+                                     AutomationProperties.Name="Show the label for this language" />
+                  </Grid>
+                  <Separator Margin="0" />
+
                   <!-- Label -->
                   <Grid Margin="56,14,16,14">
                     <Grid.ColumnDefinitions>

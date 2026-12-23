@@ -117,6 +117,7 @@ public sealed class MainViewModel : ObservableObject
         ? "Paused. Windows cursors are unchanged."
         : Mode switch
         {
+            not IndicatorMode.Off when _active is { ShowLabel: false } => "The label is hidden for this language.",
             IndicatorMode.FollowPointer => "The label follows your pointer.",
             IndicatorMode.TextCursor => "The label is shown in the text cursor.",
             _ => "Language indicator is off."
@@ -540,6 +541,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentColor));
         OnPropertyChanged(nameof(CurrentImagePath));
         OnPropertyChanged(nameof(TrayLanguageText));
+        OnPropertyChanged(nameof(StatusText));
         StateChanged?.Invoke();
     }
 
@@ -564,11 +566,12 @@ public sealed class MainViewModel : ObservableObject
         }
 
         var arrowPath = item.CursorPath is { } path && File.Exists(path) ? path : null;
-        var textCursor = Mode == IndicatorMode.TextCursor
+        // A hidden label hides the lock key marks too, so nothing is shown for that language.
+        var textCursor = Mode == IndicatorMode.TextCursor && item.ShowLabel
             ? new TextCursorRequest(item.CreateBadge(8, Roundness, false, _lockSuffix), TextCursorScale)
             : null;
         TryApplyCursors(arrowPath, textCursor);
-        _overlay.Update(Mode == IndicatorMode.FollowPointer, item.CreateBadge(BadgeSize, Roundness, Shadow, _lockSuffix), options);
+        _overlay.Update(Mode == IndicatorMode.FollowPointer && item.ShowLabel, item.CreateBadge(BadgeSize, Roundness, Shadow, _lockSuffix), options);
         if (switched) _overlay.NotifyLanguageSwitched();
     }
 

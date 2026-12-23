@@ -101,9 +101,11 @@ public sealed class LanguageCursorMapping
     public string? Label { get; set; }
     /// <summary>Label background as #RRGGBB; null uses an automatic colour.</summary>
     public string? Color { get; set; }
+    /// <summary>Shows no label, including lock key marks, while this layout is active.</summary>
+    public bool HideLabel { get; set; }
 
     [JsonIgnore]
     public bool IsEmpty =>
         string.IsNullOrWhiteSpace(CursorPath) && string.IsNullOrWhiteSpace(TypingIndicatorImagePath)
-        && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Color);
+        && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Color) && !HideLabel;
 }

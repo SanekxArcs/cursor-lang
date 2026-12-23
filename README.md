@@ -21,6 +21,7 @@ It follows the keyboard layout of the window you're typing in, so it stays corre
 - **Follows you while you type.** When you start typing, the label moves next to the text caret, and it goes back to the pointer when you move the mouse. This works in apps that report where their caret is.
 - **Stays out of the way.** Optionally hides while the pointer is hidden and in full-screen games, videos and presentations.
 - **Per-language style.** Each keyboard layout gets its own label text (up to 6 characters), colour, or an image such as a flag. Text colour adjusts automatically for contrast.
+- **Hide it for chosen languages.** Turn the label off for your main language, for example, so you only see it when another layout is active.
 - **Caps Lock and Num Lock marks.** The label can show `⇪` while Caps Lock is on and `#` while Num Lock is on, so `EN ⇪` tells you both things at once.
 - **Optional custom pointers.** Assign a `.cur` or `.ani` pointer to any layout.
 - **Text-cursor mode.** If you prefer, the label can be built into the Windows text-select cursor (I-beam) instead.
@@ -40,16 +41,16 @@ It follows the keyboard layout of the window you're typing in, so it stays corre
 
 ### Run a published build
 
-1. Download or build `LanguageCursor.exe` (see below).
+1. Download the zip from the [latest release](https://github.com/SanekxArcs/cursor-lang/releases/latest) and extract `LanguageCursor.exe`, or [build it yourself](#build-from-source).
 2. Run it. The settings window opens, and the app keeps running in the notification area when you close it.
 3. Optional: turn on **Start with Windows** under **General**. The app will then start quietly in the tray when you sign in.
 
-The self-contained build is a single file and doesn't need .NET installed.
+The release build is a single file for 64-bit Windows and doesn't need .NET installed. It isn't code-signed, so Windows SmartScreen may warn you the first time: select **More info**, then **Run anyway**.
 
 ### Build from source
 
 ```powershell
-git clone <repository-url>
+git clone https://github.com/SanekxArcs/cursor-lang.git
 cd cursor-lang
 dotnet build .\LanguageCursor.sln
 dotnet run --project .\LanguageCursor\LanguageCursor.csproj
@@ -92,12 +93,13 @@ Two switches add a mark to the label while a lock key is on:
 | **Show Caps Lock** | `⇪` | On |
 | **Show Num Lock** | `#` | Off |
 
-The marks work in both indicator styles. When **Show the label** is set to *Briefly after switching language*, the label also appears for a moment when you press a lock key. Labels that use an image instead of text don't show the marks.
+The marks work in both indicator styles. When **Show the label** is set to *Briefly after switching language*, the label also appears for a moment when you press a lock key. Labels that use an image instead of text don't show the marks, and nothing is shown for languages whose label is turned off.
 
 ### Languages
 
 Every keyboard layout installed in Windows is listed. Expand one to set:
 
+- **Show the label for this language.** Turn it off to show nothing while this layout is active: no label and no Caps Lock or Num Lock marks. A custom pointer still applies.
 - **Label text.** Leave it empty to use the language code (`EN`, `UA`, `PL`…).
 - **Colour.** Pick a swatch or enter `#RRGGBB`.
 - **Image instead of text.** PNG, JPG, BMP or GIF.
@@ -160,7 +162,7 @@ The UI uses [WPF-UI](https://github.com/lepoco/wpfui) for Fluent (Windows 11) co
 
 ## Troubleshooting
 
-- **The label doesn't appear.** Check that the switch at the top of the window is **On**, the indicator style is **Label next to the pointer**, and **Show the label** isn't set to a mode that hides it right now (for example *Only over text fields*).
+- **The label doesn't appear.** Check that the switch at the top of the window is **On**, the indicator style is **Label next to the pointer**, and **Show the label** isn't set to a mode that hides it right now (for example *Only over text fields*). Also check that **Show the label for this language** is on for the active layout under **Languages**.
 - **The label doesn't move to the text caret.** Check that **Show at the text caret while typing** is on. It only works in apps that report their caret position.
 - **My pointer looks wrong after a crash.** Choose **Restore Windows cursors** in the tray menu or under **General**, or just start the app again.
 - **A new layout isn't listed.** Select **Refresh** next to **Languages**.

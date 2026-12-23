@@ -16,6 +16,7 @@ public sealed class LanguageItemViewModel : ObservableObject
     private string? _imagePath;
     private string? _cursorPath;
     private bool _isActive;
+    private bool _showLabel = true;
 
     public LanguageItemViewModel(InputLanguageInfo info, LanguageCursorMapping? mapping, Color autoColor, Action<LanguageItemViewModel> changed)
     {
@@ -23,6 +24,7 @@ public sealed class LanguageItemViewModel : ObservableObject
         _autoColor = autoColor;
         _changed = changed;
         if (mapping is null) return;
+        _showLabel = !mapping.HideLabel;
         _customLabel = CleanLabel(mapping.Label);
         _customColor = TryParseColor(mapping.Color, out _) ? NormalizeHex(mapping.Color!) : null;
         _imagePath = ExistingFile(mapping.TypingIndicatorImagePath);
@@ -36,6 +38,13 @@ public sealed class LanguageItemViewModel : ObservableObject
     public string DefaultLabel => Info.DefaultLabel;
 
     public bool IsActive { get => _isActive; set => SetProperty(ref _isActive, value); }
+
+    /// <summary>False shows no label, including lock key marks, while this layout is active.</summary>
+    public bool ShowLabel
+    {
+        get => _showLabel;
+        set { if (SetProperty(ref _showLabel, value)) _changed(this); }
+    }
 
     /// <summary>Custom label text; empty means the language code is used.</summary>
     public string LabelText
@@ -143,7 +152,8 @@ public sealed class LanguageItemViewModel : ObservableObject
         CursorPath = _cursorPath,
         TypingIndicatorImagePath = _imagePath,
         Label = _customLabel,
-        Color = _customColor
+        Color = _customColor,
+        HideLabel = !_showLabel
     };
 
     private void SetCustomColor(string hex, bool updateText)
