@@ -112,6 +112,9 @@ internal static class NativeMethods
     [DllImport("user32.dll")] internal static extern uint GetDpiForSystem();
 
     // Pointer overlay
+    internal const uint GA_PARENT = 1, GA_ROOT = 2;
+    [DllImport("user32.dll")] internal static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] internal static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
     [DllImport("user32.dll", SetLastError = true)] internal static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc proc, IntPtr hMod, uint threadId);
     [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool UnhookWindowsHookEx(IntPtr hhk);
     [DllImport("user32.dll")] internal static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);

@@ -40,6 +40,7 @@ public sealed class OverlayService : IDisposable
     private volatile bool _disposed;
 
     // Everything below is touched only on the overlay thread.
+    private readonly TextFieldProbe _textFieldProbe;
     private OverlayWindow? _window;
     private DispatcherTimer? _pollTimer;
     private DispatcherTimer? _fadeTimer;
@@ -77,6 +78,7 @@ public sealed class OverlayService : IDisposable
     public OverlayService(AppLogger logger)
     {
         _logger = logger;
+        _textFieldProbe = new TextFieldProbe(logger);
         var ready = new ManualResetEventSlim();
         _thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "Pointer label" };
         _thread.SetApartmentState(ApartmentState.STA);
@@ -317,6 +319,10 @@ public sealed class OverlayService : IDisposable
         if (!NativeMethods.GetCursorInfo(ref info)) return;
         _pointerShowing = (info.flags & NativeMethods.CURSOR_SHOWING) != 0;
         _pointerOverText = info.hCursor != IntPtr.Zero && info.hCursor == NativeMethods.LoadCursor(IntPtr.Zero, NativeMethods.IDC_IBEAM);
+        if (!_pointerOverText && _pointerShowing && _active && _options.Visibility == BadgeVisibility.OverText)
+        {
+            _pointerOverText = _textFieldProbe.IsOverText(info.ptScreenPos);
+        }
         if (includePosition)
         {
             _pointer = info.ptScreenPos;
@@ -443,6 +449,7 @@ public sealed class OverlayService : IDisposable
                 RemoveHook();
                 _pollTimer?.Stop();
                 _fadeTimer?.Stop();
+                _textFieldProbe.Dispose();
                 _window?.Dispose();
                 _window = null;
             }, DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromSeconds(2));
