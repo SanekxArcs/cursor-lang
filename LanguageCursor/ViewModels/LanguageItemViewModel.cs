@@ -13,6 +13,8 @@ public sealed class LanguageItemViewModel : ObservableObject
     private string? _customLabel;
     private string? _customColor;
     private string? _colorText;
+    private string? _customKeyboardColor;
+    private string? _keyboardColorText;
     private string? _imagePath;
     private string? _cursorPath;
     private bool _isActive;
@@ -27,6 +29,7 @@ public sealed class LanguageItemViewModel : ObservableObject
         _showLabel = !mapping.HideLabel;
         _customLabel = CleanLabel(mapping.Label);
         _customColor = TryParseColor(mapping.Color, out _) ? NormalizeHex(mapping.Color!) : null;
+        _customKeyboardColor = TryParseColor(mapping.KeyboardColor, out _) ? NormalizeHex(mapping.KeyboardColor!) : null;
         _imagePath = ExistingFile(mapping.TypingIndicatorImagePath);
         _cursorPath = ExistingFile(mapping.CursorPath);
     }
@@ -102,6 +105,44 @@ public sealed class LanguageItemViewModel : ObservableObject
         }
     }
 
+    /// <summary>Below this brightness a backlight looks switched off.</summary>
+    private const byte MinKeyboardBrightness = 0x40;
+
+    public bool HasCustomKeyboardColor => _customKeyboardColor is not null;
+
+    /// <summary>Keyboard backlight colour (#RRGGBB). Follows the label colour, or white when that is nearly black.</summary>
+    public string KeyboardColorHex
+    {
+        get => _customKeyboardColor
+            ?? (Math.Max(Color.R, Math.Max(Color.G, Color.B)) < MinKeyboardBrightness ? "#FFFFFF" : ToHex(Color));
+        set
+        {
+            // Selector writes null when the current colour is not in the palette; ignore that.
+            if (value is null || !TryParseColor(value, out _)) return;
+            SetCustomKeyboardColor(NormalizeHex(value), updateText: true);
+        }
+    }
+
+    public string KeyboardColorText
+    {
+        get => _keyboardColorText ?? KeyboardColorHex;
+        set
+        {
+            _keyboardColorText = value;
+            OnPropertyChanged();
+            if (TryParseColor(value, out _)) SetCustomKeyboardColor(NormalizeHex(value), updateText: false);
+        }
+    }
+
+    public void ResetKeyboardColor()
+    {
+        if (_customKeyboardColor is null) return;
+        _customKeyboardColor = null;
+        _keyboardColorText = null;
+        RaiseKeyboardColorChanged();
+        _changed(this);
+    }
+
     public string? ImagePath
     {
         get => _imagePath;
@@ -153,6 +194,7 @@ public sealed class LanguageItemViewModel : ObservableObject
         TypingIndicatorImagePath = _imagePath,
         Label = _customLabel,
         Color = _customColor,
+        KeyboardColor = _customKeyboardColor,
         HideLabel = !_showLabel
     };
 
@@ -165,12 +207,29 @@ public sealed class LanguageItemViewModel : ObservableObject
         _changed(this);
     }
 
+    private void SetCustomKeyboardColor(string hex, bool updateText)
+    {
+        if (string.Equals(hex, _customKeyboardColor, StringComparison.OrdinalIgnoreCase)) return;
+        _customKeyboardColor = hex;
+        if (updateText) _keyboardColorText = null;
+        RaiseKeyboardColorChanged();
+        _changed(this);
+    }
+
+    private void RaiseKeyboardColorChanged()
+    {
+        OnPropertyChanged(nameof(KeyboardColorHex));
+        OnPropertyChanged(nameof(KeyboardColorText));
+        OnPropertyChanged(nameof(HasCustomKeyboardColor));
+    }
+
     private void RaiseColorChanged()
     {
         OnPropertyChanged(nameof(Color));
         OnPropertyChanged(nameof(ColorHex));
         OnPropertyChanged(nameof(ColorText));
         OnPropertyChanged(nameof(HasCustomColor));
+        if (_customKeyboardColor is null) RaiseKeyboardColorChanged();
     }
 
     private static string? CleanLabel(string? value)

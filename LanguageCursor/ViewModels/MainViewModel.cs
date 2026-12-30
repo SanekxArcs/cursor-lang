@@ -47,6 +47,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly CursorService _cursorService;
     private readonly OverlayService _overlay;
     private readonly InputLanguageMonitor _monitor;
+    private readonly KeyboardBacklightService _backlight;
     private readonly StartupService _startupService;
     private readonly ThemeService _themeService;
     private readonly AppLogger _logger;
@@ -62,13 +63,14 @@ public sealed class MainViewModel : ObservableObject
     private bool _errorFromCursor;
 
     public MainViewModel(SettingsService settingsService, InputLanguageService languageService, CursorService cursorService, OverlayService overlay,
-        InputLanguageMonitor monitor, StartupService startupService, ThemeService themeService, AppLogger logger)
+        InputLanguageMonitor monitor, KeyboardBacklightService backlight, StartupService startupService, ThemeService themeService, AppLogger logger)
     {
         _settingsService = settingsService;
         _languageService = languageService;
         _cursorService = cursorService;
         _overlay = overlay;
         _monitor = monitor;
+        _backlight = backlight;
         _startupService = startupService;
         _themeService = themeService;
         _logger = logger;
@@ -76,6 +78,8 @@ public sealed class MainViewModel : ObservableObject
         _saveTimer.Tick += (_, _) => FlushSave();
         _monitor.LanguageChanged += OnLanguageChanged;
         _monitor.LockKeysChanged += OnLockKeysChanged;
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        _backlight.StatusChanged += _ => dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(KeyboardBacklightText)));
 
         RefreshLanguagesCommand = new RelayCommand(RefreshLanguages);
         ChooseCursorCommand = new RelayCommand<LanguageItemViewModel>(ChooseCursor);
@@ -84,6 +88,7 @@ public sealed class MainViewModel : ObservableObject
         RemoveTypingImageCommand = new RelayCommand<LanguageItemViewModel>(RemoveTypingImage);
         ResetLabelCommand = new RelayCommand<LanguageItemViewModel>(item => item.ResetLabel());
         ResetColorCommand = new RelayCommand<LanguageItemViewModel>(item => item.ResetColor());
+        ResetKeyboardColorCommand = new RelayCommand<LanguageItemViewModel>(item => item.ResetKeyboardColor());
         RestoreCursorCommand = new RelayCommand(RestoreWindowsCursor);
         ResetAppearanceCommand = new RelayCommand(ResetAppearance);
         OpenDataFolderCommand = new RelayCommand(OpenDataFolder);
@@ -98,6 +103,7 @@ public sealed class MainViewModel : ObservableObject
     public ICommand RemoveTypingImageCommand { get; }
     public ICommand ResetLabelCommand { get; }
     public ICommand ResetColorCommand { get; }
+    public ICommand ResetKeyboardColorCommand { get; }
     public ICommand RestoreCursorCommand { get; }
     public ICommand ResetAppearanceCommand { get; }
     public ICommand OpenDataFolderCommand { get; }
@@ -150,6 +156,7 @@ public sealed class MainViewModel : ObservableObject
             ScheduleSave();
             OnPropertyChanged();
             OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(KeyboardBacklightText));
             ApplyIndicator(switched: value);
             StateChanged?.Invoke();
         }
@@ -355,6 +362,28 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    public bool KeyboardBacklight
+    {
+        get => _settings.KeyboardBacklight;
+        set
+        {
+            if (value == _settings.KeyboardBacklight) return;
+            _settings.KeyboardBacklight = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(KeyboardBacklightText));
+            ScheduleSave();
+            ApplyIndicator();
+        }
+    }
+
+    public string KeyboardBacklightText => (KeyboardBacklight && IsEnabled ? _backlight.Status : KeyboardBacklightStatus.Off) switch
+    {
+        KeyboardBacklightStatus.Connected => "Connected to OmenMon. The keyboard shows the colour of the active language.",
+        KeyboardBacklightStatus.NotFound => "OmenMon isn't running, or this version can't take colours from other apps.",
+        KeyboardBacklightStatus.Unsupported => "OmenMon can't change the backlight colour of this keyboard.",
+        _ => "Lights the keyboard in the colour of the active language. Needs an HP Omen laptop with OmenMon."
+    };
+
     /// <summary>Text added after the language label while a lock key is on, for example " ⇪".</summary>
     public string LockSuffix
     {
@@ -558,6 +587,7 @@ public sealed class MainViewModel : ObservableObject
     {
         var item = _active;
         var options = OverlayOptions.From(_settings.Overlay);
+        _backlight.SetColor(IsEnabled && KeyboardBacklight ? item?.KeyboardColorHex.TrimStart('#') : null);
         if (!IsEnabled || item is null)
         {
             _overlay.Update(false, null, options);

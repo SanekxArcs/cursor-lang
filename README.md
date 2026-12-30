@@ -23,6 +23,7 @@ It follows the keyboard layout of the window you're typing in, so it stays corre
 - **Per-language style.** Each keyboard layout gets its own label text (up to 6 characters), colour, or an image such as a flag. Text colour adjusts automatically for contrast.
 - **Hide it for chosen languages.** Turn the label off for your main language, for example, so you only see it when another layout is active.
 - **Caps Lock and Num Lock marks.** The label can show `⇪` while Caps Lock is on and `#` while Num Lock is on, so `EN ⇪` tells you both things at once.
+- **Keyboard backlight (HP Omen only).** The whole keyboard can light up in the colour of the active language, through [OmenMon](#keyboard-backlight).
 - **Optional custom pointers.** Assign a `.cur` or `.ani` pointer to any layout.
 - **Text-cursor mode.** If you prefer, the label can be built into the Windows text-select cursor (I-beam) instead.
 - **Fits Windows 11.** Mica background, light, dark or system theme, and a tray menu that matches.
@@ -107,6 +108,12 @@ Every keyboard layout installed in Windows is listed. Expand one to set:
 
 Chosen files are copied into the app's data folder, so you can move or delete the originals. Layouts you add in Windows are picked up when you switch to them, or with **Refresh**.
 
+### Keyboard backlight
+
+For HP Omen laptops with a four-zone colour keyboard. Turn on **Keyboard backlight** and the keyboard shows the colour of the active language. Each language gets its own backlight colour under **Languages**; by default it's the label colour, or white when the label is nearly black.
+
+It needs the `keyboard-pipe` version of [OmenMon](https://github.com/SanekxArcs/OmenMon) running, because changing the backlight takes administrator rights and Language Cursor doesn't have them. The two talk over a local named pipe, `\\.\pipe\OmenMon.KeyboardBacklight`: OmenMon answers `ready` or `unsupported`, then the app sends colours as `RRGGBB` lines. When you pause or exit, the pipe closes and OmenMon brings your own colour back. Any other program that serves this pipe can support other keyboards the same way.
+
 ### Tray
 
 - **Click** the tray icon to open settings.
@@ -151,6 +158,7 @@ LanguageCursor/
 │   ├── CursorService.cs         System cursor changes and text-cursor generation
 │   ├── InputLanguageService.cs  Keyboard layouts and names
 │   ├── InputLanguageMonitor.cs  Watches the active layout
+│   ├── KeyboardBacklightService.cs  Keyboard colour through OmenMon
 │   ├── SettingsService.cs       settings.json and imported files
 │   ├── ThemeService.cs          Light / dark / system theme
 │   ├── TrayService.cs           Notification-area icon and menu

@@ -31,6 +31,8 @@ public sealed class AppSettings
     public bool ShowCapsLock { get; set; } = true;
     /// <summary>Adds a mark to the label while Num Lock is on.</summary>
     public bool ShowNumLock { get; set; }
+    /// <summary>Shows the language colour on the keyboard backlight (HP Omen laptops with OmenMon).</summary>
+    public bool KeyboardBacklight { get; set; }
     public List<LanguageCursorMapping> CursorMappings { get; set; } = [];
 
     public void Normalize()
@@ -101,11 +103,14 @@ public sealed class LanguageCursorMapping
     public string? Label { get; set; }
     /// <summary>Label background as #RRGGBB; null uses an automatic colour.</summary>
     public string? Color { get; set; }
+    /// <summary>Keyboard backlight as #RRGGBB; null follows the label colour.</summary>
+    public string? KeyboardColor { get; set; }
     /// <summary>Shows no label, including lock key marks, while this layout is active.</summary>
     public bool HideLabel { get; set; }
 
     [JsonIgnore]
     public bool IsEmpty =>
         string.IsNullOrWhiteSpace(CursorPath) && string.IsNullOrWhiteSpace(TypingIndicatorImagePath)
-        && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Color) && !HideLabel;
+        && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Color)
+        && string.IsNullOrWhiteSpace(KeyboardColor) && !HideLabel;
 }

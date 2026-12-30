@@ -11,6 +11,7 @@ internal sealed class AppHost : IDisposable
     private readonly CursorService _cursor;
     private readonly OverlayService _overlay;
     private readonly InputLanguageMonitor _monitor;
+    private readonly KeyboardBacklightService _backlight;
     private readonly StartupService _startup = new();
     private readonly ThemeService _theme = new();
     private readonly TrayService _tray;
@@ -22,7 +23,8 @@ internal sealed class AppHost : IDisposable
         _cursor = new CursorService(Logger);
         _overlay = new OverlayService(Logger);
         _monitor = new InputLanguageMonitor(_languages);
-        ViewModel = new MainViewModel(_settings, _languages, _cursor, _overlay, _monitor, _startup, _theme, Logger);
+        _backlight = new KeyboardBacklightService(Logger);
+        ViewModel = new MainViewModel(_settings, _languages, _cursor, _overlay, _monitor, _backlight, _startup, _theme, Logger);
         _tray = new TrayService(
             () => ViewModel.OpenWindow(),
             () => ViewModel.ToggleEnabled(),
@@ -71,6 +73,7 @@ internal sealed class AppHost : IDisposable
         ViewModel.FlushSave();
         _monitor.Dispose();
         _overlay.Dispose();
+        _backlight.Dispose();
         if (_cursor.HasAppliedCursors) _cursor.RestoreWindowsCursor();
         _tray.Dispose();
         _theme.Dispose();
